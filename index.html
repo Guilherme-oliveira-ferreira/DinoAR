@@ -13,10 +13,10 @@
 <body>
 <header>
 <b>DinoAR | Explorador de dinossauros</b>
-<small id="status">Aponte a câmera para o marcador HIRO. (Modo leve)</small>
+<small id="status">Aponte a câmera para o marcador HIRO. (V3 — rastreamento ajustado)</small>
 </header>
-<a-scene embedded shadow="enabled:false" vr-mode-ui="enabled:false" renderer="alpha:true;antialias:false;precision:medium;maxCanvasWidth:640;maxCanvasHeight:640;highRefreshRate:false;" arjs="sourceType:webcam;debugUIEnabled:false;trackingMethod:best;detectionMode:mono;sourceWidth:640;sourceHeight:480;displayWidth:640;displayHeight:480;canvasWidth:320;canvasHeight:240;maxDetectionRate:15;">
-<a-marker preset="hiro" id="marker">
+<a-scene embedded shadow="enabled:false" vr-mode-ui="enabled:false" renderer="alpha:true;antialias:false;precision:medium;maxCanvasWidth:640;maxCanvasHeight:640;highRefreshRate:false;" arjs="sourceType:webcam;debugUIEnabled:false;trackingMethod:best;detectionMode:mono_and_matrix;matrixCodeType:3x3;sourceWidth:640;sourceHeight:480;displayWidth:640;displayHeight:480;canvasWidth:640;canvasHeight:480;maxDetectionRate:10;">
+<a-marker preset="hiro" id="marker" emitevents="true">
 <a-entity id="dino" scale="0.65 0.65 0.65">
 <a-sphere segments-width="12" segments-height="8" class="skin" color="#648b43" position="0 0.7 0" scale=".3 .35 .58">
 </a-sphere>
@@ -51,6 +51,8 @@
 <script>
 const d=document.querySelector('#dino'), legs=document.querySelector('#legs');function shape(tag,attrs){const e=document.createElement(tag);if(tag==='a-sphere'){e.setAttribute('segments-width',12);e.setAttribute('segments-height',8)}if(tag==='a-cylinder'||tag==='a-cone'){e.setAttribute('segments-radial',8)}for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);legs.appendChild(e)}for(const x of [-.24,.24]){shape('a-sphere',{class:'skin',color:'#648b43',position:`${x} .48 .12`,scale:'.17 .33 .19'});shape('a-cylinder',{class:'skin',color:'#648b43',position:`${x} .22 .04`,radius:'.09',height:'.32',rotation:'-15 0 0'});shape('a-box',{class:'skin',color:'#648b43',position:`${x} .08 -.06`,width:'.19',height:'.13',depth:'.35'});shape('a-cylinder',{class:'skin',color:'#648b43',position:`${x*.85} .82 -.4`,radius:'.045',height:'.28',rotation:'60 0 0'});shape('a-sphere',{color:'#ffd35b',position:`${x} 1.33 -.75`,radius:'.055'});shape('a-sphere',{color:'#111',position:`${x*1.12} 1.33 -.75`,radius:'.026'});for(let j=0;j<4;j++)shape('a-cone',{color:'#fff6d8',position:`${x*.83} 1.05 ${-.94+j*.12}`,rotation:'180 0 0','radius-bottom':'.028',height:'.09'})}let s=.65,r=0,c=0;const colors=['#648b43','#ad713e','#5686aa','#985584'];function update(){d.setAttribute('scale',`${s} ${s} ${s}`);d.setAttribute('rotation',`0 ${r} 0`);d.querySelectorAll('.skin').forEach(e=>e.setAttribute('color',colors[c]))}document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{switch(b.dataset.action){case 'plus':s=Math.min(1.5,s+.15);break;case 'minus':s=Math.max(.2,s-.15);break;case 'rotate':r=(r+45)%360;break;case 'color':c=(c+1)%colors.length;break;case 'info':document.querySelector('#info').hidden=false;break;case 'reset':s=.65;r=0;c=0;break}update()});document.querySelector('#close').onclick=()=>document.querySelector('#info').hidden=true;const m=document.querySelector('#marker');m.addEventListener('markerFound',()=>document.querySelector('#status').textContent='Marcador detectado! Explore o dinossauro.');m.addEventListener('markerLost',()=>document.querySelector('#status').textContent='Aponte novamente para o marcador HIRO.');
 const scene=document.querySelector('a-scene');
+let lastVisible=false;
+setInterval(()=>{const visible=!!m.object3D?.visible;if(visible!==lastVisible){lastVisible=visible;document.querySelector('#status').textContent=visible?'Marcador detectado! Explore o dinossauro.':'Marcador perdido. Aponte novamente para o HIRO.';}},250);
 function monitorCanvas(){const canvas=scene.canvas;if(!canvas)return;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.querySelector('#status').textContent='Falha gráfica. Recarregue a página para tentar novamente.'});}
 if(scene.canvas)monitorCanvas();else scene.addEventListener('renderstart',monitorCanvas,{once:true});
 window.addEventListener('camera-error',()=>document.querySelector('#status').textContent='Erro na câmera. Verifique a permissão e recarregue.');
