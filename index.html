@@ -8,14 +8,67 @@
 </script>
 <script src="https://raw.githack.com/AR-js-org/AR.js/3.4.7/aframe/build/aframe-ar.js">
 </script>
-<style>body{margin:0;font:16px system-ui;background:transparent;overflow:hidden}header,footer{position:fixed;z-index:10;background:#14251ded;color:white;padding:12px;border-radius:12px;left:10px;right:10px}header{top:10px}footer{bottom:10px;display:flex;gap:7px;flex-wrap:wrap}button{border:0;padding:11px;border-radius:8px;background:#e3f2dc;color:#17251b;font-weight:bold}#info{position:fixed;z-index:20;top:100px;left:15px;right:15px;background:white;padding:20px;border-radius:12px}small{display:block}</style>
+<style>body{margin:0;font:16px system-ui;background:transparent;overflow:hidden}header,footer{position:fixed;z-index:10;background:#14251ded;color:white;padding:12px;border-radius:12px;left:10px;right:10px}header{top:10px}footer{bottom:10px;display:flex;gap:7px;flex-wrap:wrap}button{border:0;padding:11px;border-radius:8px;background:#e3f2dc;color:#17251b;font-weight:bold}#info{position:fixed;z-index:20;top:100px;left:15px;right:15px;background:white;padding:20px;border-radius:12px}small{display:block}
+/* A imagem da camera e a camada 3D compartilham exatamente o mesmo retangulo. */
+html,body{width:100%!important;height:100%!important;margin:0!important;overflow:hidden;background:#101b16}
+body{isolation:isolate}
+#arjs-video,a-scene.embedded,a-scene[embedded]{position:fixed!important;left:var(--ar-left,0px)!important;top:var(--ar-top,0px)!important;width:var(--ar-width,100vw)!important;height:var(--ar-height,75vw)!important;margin:0!important;}
+#arjs-video{object-fit:contain;z-index:0!important}
+a-scene[embedded]{z-index:1!important;background:transparent!important}
+a-scene[embedded] canvas.a-canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important}
+</style>
+<script>
+// Instala o ajuste no objeto Source da sessao AR.js quando o video e criado.
+window.addEventListener('arjs-video-loaded', function(event){
+  const video = event.detail.component;
+  const scene = document.querySelector('a-scene');
+  const source = scene?.systems?.arjs?._arSession?.arSource;
+  function fit(){
+    const w=video.videoWidth||640, h=video.videoHeight||480;
+    const header=document.querySelector('header'), footer=document.querySelector('footer');
+    const top=(header?.getBoundingClientRect().bottom||0)+8;
+    const bottom=(footer?.getBoundingClientRect().top||window.innerHeight)-8;
+    const available=Math.max(1,bottom-top);
+    const ratio=Math.min(window.innerWidth/w,available/h);
+    const width=Math.round(w*ratio),height=Math.round(h*ratio);
+    const left=Math.round((window.innerWidth-width)/2),y=Math.round(top+(available-height)/2);
+    const root=document.documentElement.style;
+    root.setProperty('--ar-width',width+'px');root.setProperty('--ar-height',height+'px');
+    root.setProperty('--ar-left',left+'px');root.setProperty('--ar-top',y+'px');
+    // AR.js tambem le os tamanhos inline para sincronizar seus elementos.
+    video.style.width=width+'px';video.style.height=height+'px';
+    video.style.marginLeft='0px';video.style.marginTop='0px';
+  }
+  if(source){
+    source.onResizeElement=fit;
+    source.copyElementSizeTo=function(element){
+      if(element===document.body)return;
+      element.style.width=video.style.width;element.style.height=video.style.height;
+      element.style.marginLeft='0px';element.style.marginTop='0px';
+    };
+  }
+  const refresh=()=>{fit();if(scene?.hasLoaded&&typeof scene.resize==='function')scene.resize();};
+  video.addEventListener('loadedmetadata',refresh);
+  video.addEventListener('resize',refresh);
+  window.addEventListener('resize',fit);
+  if(window.ResizeObserver){const observer=new ResizeObserver(fit);observer.observe(document.querySelector('header'));observer.observe(document.querySelector('footer'));}
+  refresh();
+  // So altera zoom da camera fisica se o navegador informar suporte.
+  const track=video.srcObject?.getVideoTracks()[0];
+  const zoom=track?.getCapabilities?.().zoom;
+  if(zoom && typeof zoom.min==='number' && typeof zoom.max==='number'){
+    const target=Math.max(zoom.min,Math.min(1,zoom.max));
+    if(track.getSettings?.().zoom!==target)track.applyConstraints({advanced:[{zoom:target}]}).catch(()=>{});
+  }
+});
+</script>
 </head>
 <body>
 <header>
 <b>DinoAR | Explorador de dinossauros</b>
-<small id="status">Aponte a câmera para o marcador HIRO. (V3 — rastreamento ajustado)</small>
+<small id="status">Aponte a câmera para o marcador HIRO. (V4 — câmera sem recorte)</small>
 </header>
-<a-scene embedded shadow="enabled:false" vr-mode-ui="enabled:false" renderer="alpha:true;antialias:false;precision:medium;maxCanvasWidth:640;maxCanvasHeight:640;highRefreshRate:false;" arjs="sourceType:webcam;debugUIEnabled:false;trackingMethod:best;detectionMode:mono_and_matrix;matrixCodeType:3x3;sourceWidth:640;sourceHeight:480;displayWidth:640;displayHeight:480;canvasWidth:640;canvasHeight:480;maxDetectionRate:10;">
+<a-scene embedded shadow="enabled:false" vr-mode-ui="enabled:false" renderer="alpha:true;antialias:false;precision:medium;maxCanvasWidth:640;maxCanvasHeight:640;highRefreshRate:false;" arjs="sourceType:webcam;debugUIEnabled:false;trackingMethod:best;detectionMode:mono;sourceWidth:640;sourceHeight:480;displayWidth:640;displayHeight:480;canvasWidth:640;canvasHeight:480;maxDetectionRate:10;">
 <a-marker preset="hiro" id="marker" emitevents="true">
 <a-entity id="dino" scale="0.65 0.65 0.65">
 <a-sphere segments-width="12" segments-height="8" class="skin" color="#648b43" position="0 0.7 0" scale=".3 .35 .58">
@@ -51,8 +104,6 @@
 <script>
 const d=document.querySelector('#dino'), legs=document.querySelector('#legs');function shape(tag,attrs){const e=document.createElement(tag);if(tag==='a-sphere'){e.setAttribute('segments-width',12);e.setAttribute('segments-height',8)}if(tag==='a-cylinder'||tag==='a-cone'){e.setAttribute('segments-radial',8)}for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);legs.appendChild(e)}for(const x of [-.24,.24]){shape('a-sphere',{class:'skin',color:'#648b43',position:`${x} .48 .12`,scale:'.17 .33 .19'});shape('a-cylinder',{class:'skin',color:'#648b43',position:`${x} .22 .04`,radius:'.09',height:'.32',rotation:'-15 0 0'});shape('a-box',{class:'skin',color:'#648b43',position:`${x} .08 -.06`,width:'.19',height:'.13',depth:'.35'});shape('a-cylinder',{class:'skin',color:'#648b43',position:`${x*.85} .82 -.4`,radius:'.045',height:'.28',rotation:'60 0 0'});shape('a-sphere',{color:'#ffd35b',position:`${x} 1.33 -.75`,radius:'.055'});shape('a-sphere',{color:'#111',position:`${x*1.12} 1.33 -.75`,radius:'.026'});for(let j=0;j<4;j++)shape('a-cone',{color:'#fff6d8',position:`${x*.83} 1.05 ${-.94+j*.12}`,rotation:'180 0 0','radius-bottom':'.028',height:'.09'})}let s=.65,r=0,c=0;const colors=['#648b43','#ad713e','#5686aa','#985584'];function update(){d.setAttribute('scale',`${s} ${s} ${s}`);d.setAttribute('rotation',`0 ${r} 0`);d.querySelectorAll('.skin').forEach(e=>e.setAttribute('color',colors[c]))}document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{switch(b.dataset.action){case 'plus':s=Math.min(1.5,s+.15);break;case 'minus':s=Math.max(.2,s-.15);break;case 'rotate':r=(r+45)%360;break;case 'color':c=(c+1)%colors.length;break;case 'info':document.querySelector('#info').hidden=false;break;case 'reset':s=.65;r=0;c=0;break}update()});document.querySelector('#close').onclick=()=>document.querySelector('#info').hidden=true;const m=document.querySelector('#marker');m.addEventListener('markerFound',()=>document.querySelector('#status').textContent='Marcador detectado! Explore o dinossauro.');m.addEventListener('markerLost',()=>document.querySelector('#status').textContent='Aponte novamente para o marcador HIRO.');
 const scene=document.querySelector('a-scene');
-let lastVisible=false;
-setInterval(()=>{const visible=!!m.object3D?.visible;if(visible!==lastVisible){lastVisible=visible;document.querySelector('#status').textContent=visible?'Marcador detectado! Explore o dinossauro.':'Marcador perdido. Aponte novamente para o HIRO.';}},250);
 function monitorCanvas(){const canvas=scene.canvas;if(!canvas)return;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.querySelector('#status').textContent='Falha gráfica. Recarregue a página para tentar novamente.'});}
 if(scene.canvas)monitorCanvas();else scene.addEventListener('renderstart',monitorCanvas,{once:true});
 window.addEventListener('camera-error',()=>document.querySelector('#status').textContent='Erro na câmera. Verifique a permissão e recarregue.');
