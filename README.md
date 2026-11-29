@@ -1,6 +1,6 @@
 # DinoAR
 Aplicação WebAR educacional com modelo de tiranossauro estilizado, construído com primitivas 3D próprias.
-
+ 
 ## Executar
 1. Extraia o ZIP. No GitHub crie um repositório público e envie index.html.
 2. Settings > Pages > Deploy from a branch > main > / (root) > Save.
